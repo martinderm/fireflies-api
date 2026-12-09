@@ -176,10 +176,81 @@ export function loadApiKey(account) {
   return apiKey;
 }
 
-export async function firefliesGraphQL({ query, variables = {}, account } = {}) {
+export const DEFAULT_DELETE_TRANSCRIPT_MUTATION = `mutation DeleteTranscript($transcriptId: String!) {
+  deleteTranscript(id: $transcriptId) {
+    id
+    title
+    date
+    duration
+    organizer_email
+  }
+}`;
+
+/**
+ * Extract structured Fireflies error codes and rate-limit retry metadata from an error payload.
+ */
+export function extractFirefliesErrorDetails(error) {
+  const errors = Array.isArray(error?.body?.errors) ? error.body.errors : [];
+  const codes = [];
+  const messages = [];
+  let retryAfter = error?.body?.retryAfter ?? null;
+
+  const pushCode = (candidate) => {
+    if (typeof candidate === 'string' && candidate.trim() !== '' && !codes.includes(candidate)) {
+      codes.push(candidate);
+    }
+  };
+
+  pushCode(error?.body?.code);
+  pushCode(error?.body?.error);
+
+  for (const entry of errors) {
+    if (!entry || typeof entry !== 'object') continue;
+    pushCode(entry?.extensions?.code);
+    pushCode(entry?.code);
+    if (typeof entry.message === 'string' && entry.message.trim() !== '') {
+      messages.push(entry.message);
+    }
+    if (retryAfter === null) {
+      retryAfter = entry?.extensions?.retryAfter ?? entry?.retryAfter ?? null;
+    }
+  }
+
+  return {
+    status: error?.status ?? null,
+    codes,
+    messages,
+    retryAfter
+  };
+}
+
+function buildGraphQLError(message, status, body, fallbackKind = null) {
+  const error = new Error(message);
+  error.status = status;
+  error.body = body;
+  const details = extractFirefliesErrorDetails(error);
+  if (details.codes.length > 0) {
+    error.kind = details.codes[0];
+  } else if (fallbackKind) {
+    error.kind = fallbackKind;
+  }
+  if (details.retryAfter !== null) {
+    error.retryAfter = details.retryAfter;
+  }
+  return error;
+}
+
+/**
+ * Execute a Fireflies GraphQL query or mutation against the configured endpoint.
+ */
+export async function firefliesGraphQL({ query, variables = {}, account, fetchImpl = fetch } = {}) {
+  if (typeof fetchImpl !== 'function') {
+    throw new Error('fetch_impl_invalid');
+  }
+
   const apiKey = loadApiKey(account);
 
-  const res = await fetch(ENDPOINT, {
+  const res = await fetchImpl(ENDPOINT, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -197,20 +268,45 @@ export async function firefliesGraphQL({ query, variables = {}, account } = {}) 
   }
 
   if (!res.ok) {
-    const error = new Error(`http_${res.status}`);
-    error.status = res.status;
-    error.body = body;
-    throw error;
+    throw buildGraphQLError(
+      `http_${res.status}`,
+      res.status,
+      body,
+      res.status === 429 ? 'too_many_requests' : null
+    );
   }
 
   if (body?.errors?.length) {
-    const error = new Error('graphql_error');
-    error.status = res.status;
-    error.body = body;
-    throw error;
+    throw buildGraphQLError('graphql_error', res.status, body);
   }
 
   return body?.data ?? {};
+}
+
+/**
+ * Execute the Fireflies deleteTranscript GraphQL mutation for a non-empty transcript ID.
+ */
+export async function deleteTranscript({
+  transcriptId,
+  account,
+  query = DEFAULT_DELETE_TRANSCRIPT_MUTATION,
+  fetchImpl = fetch,
+  graphql = firefliesGraphQL
+} = {}) {
+  if (typeof transcriptId !== 'string' || transcriptId.trim() === '') {
+    const error = new Error('transcript_id_required');
+    error.exitCode = 2;
+    throw error;
+  }
+
+  const data = await graphql({
+    query,
+    variables: { transcriptId },
+    account,
+    fetchImpl
+  });
+
+  return data?.deleteTranscript ?? null;
 }
 
 export function printJson(obj) {
@@ -229,6 +325,9 @@ export function printError(error) {
     status: error?.status ?? null,
     body: error?.body ?? null
   };
+  if (error?.retryAfter !== undefined && error?.retryAfter !== null) {
+    payload.retry_after = error.retryAfter;
+  }
   process.stderr.write(`${JSON.stringify(payload, null, 2)}
 `);
 }

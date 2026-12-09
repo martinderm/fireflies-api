@@ -58,13 +58,14 @@ Zweck: Einordnung, was für den Skill sofort sinnvoll ist, was später als Tool 
 ### Meeting-Verwaltung
 - Priorität: mittel
 - Warum als Tool: wiederholbare Mutations mit klaren Regeln
-- Beispiele:
+- Bereits umgesetzt im Skill:
+  - `delete_transcript` über `scripts/delete-meeting.mjs` (Safety-First: ohne `--yes` keine Mutation; `--dry-run`, `--check` für read-only Metadaten-Vorschau, 10 req/min Rate Limit, siehe `references/delete-transcript.md`)
+- Weitere Beispiele (noch nicht als Skript umgesetzt):
   - `update_meeting_privacy`
-  - `update_meeting_channel`
+  - `update_meeting_channel` (lokal dokumentiert in `references/update-meeting-channel.md`)
   - `share_meeting`
   - `revoke_shared_meeting_access`
   - `update_meeting_title`
-  - `delete_transcript`
 
 ## Vorläufig beobachten oder nur bei Bedarf
 
@@ -108,5 +109,6 @@ Zweck: Einordnung, was für den Skill sofort sinnvoll ist, was später als Tool 
 - Changelog: https://docs.fireflies.ai/additional-info/change-log
 - Transcript Schema: https://docs.fireflies.ai/schema/transcript
 - Upload Audio: https://docs.fireflies.ai/graphql-api/mutation/upload-audio
+- Delete Transcript: https://docs.fireflies.ai/graphql-api/mutation/delete-transcript.md
 - Realtime API Overview: https://docs.fireflies.ai/realtime-api/overview
 - Webhooks: https://docs.fireflies.ai/graphql-api/webhooks

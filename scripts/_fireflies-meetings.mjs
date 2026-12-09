@@ -29,6 +29,8 @@ export const LIST_MEETINGS_FIELDS = `
   }
 `;
 
+export const DELETE_TRANSCRIPT_FIELDS = LIST_MEETINGS_FIELDS;
+
 export const MINIMAL_MEETING_FIELDS = `
   id
   title
@@ -538,4 +540,148 @@ export function buildListMeetingsRequest(options = {}, fields = LIST_MEETINGS_FI
 }`;
 
   return { query, variables };
+}
+
+const DELETE_MAX_ID_LENGTH = 512;
+const DELETE_CONTROL_CHAR_PATTERN = /[\u0000-\u001F\u007F-\u009F]/;
+
+function deleteUsageError(message) {
+  const error = new Error(message);
+  error.exitCode = 2;
+  return error;
+}
+
+function hasUnpairedSurrogate(value) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+      index += 1;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Build the read-only GraphQL query used to inspect transcript metadata before deletion.
+ */
+export function buildDeleteTranscriptPreviewQuery(fields = DELETE_TRANSCRIPT_FIELDS) {
+  return `query TranscriptDeletePreview($transcriptId: String!) {
+  transcript(id: $transcriptId) {
+    ${fields}
+  }
+}`;
+}
+
+/**
+ * Build the Fireflies deleteTranscript GraphQL mutation.
+ */
+export function buildDeleteTranscriptMutation(fields = DELETE_TRANSCRIPT_FIELDS) {
+  return `mutation DeleteTranscript($transcriptId: String!) {
+  deleteTranscript(id: $transcriptId) {
+    ${fields}
+  }
+}`;
+}
+
+/**
+ * Normalize transcript metadata fields returned before or after deletion.
+ */
+export function extractDeleteMeetingMetadata(meeting) {
+  if (!meeting || typeof meeting !== 'object' || Array.isArray(meeting)) {
+    return null;
+  }
+
+  const channels = Array.isArray(meeting.channels)
+    ? meeting.channels
+        .filter((channel) => channel && typeof channel === 'object')
+        .map((channel) => ({
+          id: channel.id ?? null,
+          title: channel.title ?? null
+        }))
+    : [];
+  const primaryChannel = channels[0] ?? null;
+
+  return {
+    id: meeting.id ?? null,
+    title: meeting.title ?? null,
+    date: meeting.date ?? null,
+    dateString: meeting.dateString ?? null,
+    duration: meeting.duration ?? null,
+    organizer_email: meeting.organizer_email ?? null,
+    host_email: meeting.host_email ?? null,
+    transcript_url: meeting.transcript_url ?? null,
+    channel: primaryChannel ? (primaryChannel.title ?? primaryChannel.id ?? null) : null,
+    channels
+  };
+}
+
+/**
+ * Parse CLI arguments for delete-meeting.mjs.
+ */
+export function parseDeleteMeetingArgs(argv) {
+  const args = {
+    transcriptId: undefined,
+    yes: false,
+    dryRun: false,
+    check: false,
+    account: undefined
+  };
+
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    const next = argv[i + 1];
+
+    if (!arg.startsWith('--')) {
+      if (args.transcriptId !== undefined) {
+        throw deleteUsageError(`unexpected_positional_argument:${arg}`);
+      }
+      args.transcriptId = arg;
+    } else if (arg === '--account') {
+      try {
+        rejectFlagValue(arg, next);
+      } catch (error) {
+        error.exitCode = 2;
+        throw error;
+      }
+      args.account = next;
+      i += 1;
+    } else if (arg === '--yes') {
+      args.yes = true;
+    } else if (arg === '--dry-run') {
+      args.dryRun = true;
+    } else if (arg === '--check') {
+      args.check = true;
+    } else {
+      throw deleteUsageError(`unknown_option:${arg}`);
+    }
+  }
+
+  return args;
+}
+
+/**
+ * Validate parsed arguments for delete-meeting.mjs before any secrets or API call.
+ */
+export function validateDeleteMeetingArgs(args) {
+  if (!args || typeof args.transcriptId !== 'string' || args.transcriptId.trim() === '') {
+    throw deleteUsageError(
+      'usage: node delete-meeting.mjs <transcriptId> [--dry-run] [--yes] [--check] [--account <email>]'
+    );
+  }
+
+  if (args.transcriptId.length > DELETE_MAX_ID_LENGTH
+    || DELETE_CONTROL_CHAR_PATTERN.test(args.transcriptId)
+    || hasUnpairedSurrogate(args.transcriptId)) {
+    throw deleteUsageError('invalid_transcript_id');
+  }
+
+  if (args.yes && args.dryRun) {
+    throw deleteUsageError('conflicting_flags_yes_and_dry_run: pass either --dry-run or --yes, never both');
+  }
+
+  return args;
 }
