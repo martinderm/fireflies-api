@@ -4,8 +4,8 @@ cluster: quality
 universe: live
 status: verified
 entity: tests/
-verified_at: 2026-10-29
-revision: f7a7481+pr20-integration
+verified_at: 2026-12-09
+revision: 15481bd+feat-fireflies-delete-working-tree
 ---
 
 # Qualität
@@ -21,6 +21,7 @@ Der Skill ist reines Node (ESM); der eingebaute Test-Runner hält die Toolchain 
 Abgedeckte Verträge:
 
 - `client-registry-smoke`: Secrets-Fallback-Scan, Priorität, Fehlersemantik.
+- `delete-meeting-smoke`: Offline-Safety-First-Vertrag für `deleteTranscript` (`action_required` ohne `--yes`, `--dry-run`, optionales read-only `--check`, Fail-Closed bei `--yes --dry-run` oder fehlendem Ziel unter `--yes --check`, gemockter `fetchImpl`/GraphQL-Client inkl. `too_many_requests`/`require_elevated_privilege`, Subprocess-CLI ohne `secrets.json`, `isDirectRun`).
 - `cli-transcript-smoke`: Markdown-Render, Speaker-Map, CLI-Frontmatter, Modus-Kaskade, Usage-Exits, Record-Export-Ablehnungen vor API.
 - `probe-query-smoke`: Query-Komposition und `null`-Capabilities.
 - `path-helpers-smoke`: `relativeWorkspacePath`.
@@ -48,6 +49,7 @@ Ein Linter/Prettier ist nicht konfiguriert.
 - [tests/helpers/canonical-installations.mjs](../../../tests/helpers/canonical-installations.mjs) - `tests/helpers/canonical-installations.mjs:1`
 - [tests/cli-transcript-smoke.mjs](../../../tests/cli-transcript-smoke.mjs) - `tests/cli-transcript-smoke.mjs:1`
 - [tests/client-registry-smoke.mjs](../../../tests/client-registry-smoke.mjs) - `tests/client-registry-smoke.mjs:1`
+- [tests/delete-meeting-smoke.mjs](../../../tests/delete-meeting-smoke.mjs) - `tests/delete-meeting-smoke.mjs:1`
 - [tests/probe-query-smoke.mjs](../../../tests/probe-query-smoke.mjs) - `tests/probe-query-smoke.mjs:1`
 - [tests/path-helpers-smoke.mjs](../../../tests/path-helpers-smoke.mjs) - `tests/path-helpers-smoke.mjs:1`
 
@@ -59,7 +61,7 @@ Ein Linter/Prettier ist nicht konfiguriert.
 - **Does not hit:** Kuratierte Referenzen; Fireflies-Endpoint selbst.
 
 ## Surfaces
-`node --test "tests/**/*.mjs"` ist der lokale Verifikationsbefehl ohne API-Key; aktuell 209 Tests. Die fokussierten Suiten `tests/migrate-meetings-registry-smoke.mjs` (35), `tests/sync-direct-run-smoke.mjs` (4) und `tests/sync-project-smoke.mjs` (17) laufen ohne externe Installationen. 6 Export-/Cross-Repo-Tests verlangen bewusst `WORKSPACE_LOCK_ROOT` (kanonischer Guard) bzw. `OI_MEETING_DESK_ROOT` (`scripts/verify_meeting_fixtures.py`) und schlagen ohne diese Installationen fehl statt zu skippen. Die gemeinsame OI-Fixture ist vendort; fehlt sie oder der kanonische Guard/OI-Verifier, schlagen die betroffenen Tests fehl statt zu skippen.
+`node --test "tests/**/*.mjs"` ist der lokale Verifikationsbefehl ohne API-Key; aktuell 221 Tests. Die fokussierten Suiten `tests/migrate-meetings-registry-smoke.mjs` (35), `tests/delete-meeting-smoke.mjs` (13), `tests/sync-direct-run-smoke.mjs` (4) und `tests/sync-project-smoke.mjs` (17) laufen ohne externe Installationen. 6 Export-/Cross-Repo-Tests verlangen bewusst `WORKSPACE_LOCK_ROOT` (kanonischer Guard) bzw. `OI_MEETING_DESK_ROOT` (`scripts/verify_meeting_fixtures.py`) und schlagen ohne diese Installationen fehl statt zu skippen. Die gemeinsame OI-Fixture ist vendort; fehlt sie oder der kanonische Guard/OI-Verifier, schlagen die betroffenen Tests fehl statt zu skippen.
 
 ## See
 [Record-Vertrag](../../../references/meeting-record-v1.md). [Änderungsrouting](../effects/CONTEXT.md).

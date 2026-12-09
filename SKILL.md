@@ -23,12 +23,14 @@ Wichtige Einstiegsseiten:
 - Concepts: https://docs.fireflies.ai/fundamentals/concepts
 - Query Transcripts: https://docs.fireflies.ai/graphql-api/query/transcripts
 - Upload Audio: https://docs.fireflies.ai/graphql-api/mutation/upload-audio
+- Delete Transcript: https://docs.fireflies.ai/graphql-api/mutation/delete-transcript.md
 - Webhooks V2: https://docs.fireflies.ai/graphql-api/webhooks-v2
 
 Bereits lokal kuratiert:
 - Auth: `references/auth.md`
 - Transcript Queries: `references/transcript-queries.md`
 - Upload Audio: `references/upload-audio.md`
+- Delete Transcript: `references/delete-transcript.md`
 - Webhooks V2: `references/webhooks.md`
 - Capability Matrix: `references/capability-matrix.md`
 - Channels und Meeting-Zuordnung: `references/channels.md`
@@ -260,6 +262,11 @@ Aktuelle Skripte:
   - nicht abgefragte Capabilities werden als `null` ("nicht abgefragt") ausgewiesen, statt `false` zu behaupten
   - `--include-summary` fordert zusätzlich den Summary-Block an
   - Einsatz: kurze Capability-Checks, bevor neue Metadaten dauerhaft in den Sync übernommen werden
+- `delete-meeting.mjs`
+  - löscht ein Remote-Transkript in Fireflies via `deleteTranscript`-Mutation; berührt keine lokalen Meeting-Dateien und kein `meetings.json`
+  - Safety-First-Contract: ohne `--yes` wird **niemals** eine destruktive Mutation gesendet (`status: "action_required"` bzw. bei `--dry-run` `status: "dry_run"`, jeweils `dry_run: true`, `deleted: false`); gleichzeitiges `--yes` + `--dry-run` wird vor jedem API-Call mit Exit 2 abgewiesen
+  - `--check` führt vorab eine read-only-Metadatenabfrage (`title`, `dateString`, `duration`, `channel`) aus; bei `--yes --check` bricht ein fehlendes Transkript fail-closed (`transcript_not_found`) vor der Mutation ab
+  - `--account <email>` wählt optional einen Fireflies-Account; Rate Limit laut Fireflies-Doku: 10 Requests/Minute (`references/delete-transcript.md`)
 - `relocate-local-meeting.mjs` existiert nicht mehr. Umrouting/Verschieben ist Aufgabe des kanonischen Writers, nicht des Fireflies-Adapters.
 
 Empfohlene Sync-Modi:
@@ -328,6 +335,7 @@ Dual-Evidence-Ablage:
 - Auth: `references/auth.md`
 - Transcript Queries: `references/transcript-queries.md`
 - Upload Audio: `references/upload-audio.md`
+- Delete Transcript: `references/delete-transcript.md`
 - Webhooks V2: `references/webhooks.md`
 - Capability Matrix: `references/capability-matrix.md`
 - Channels und Meeting-Zuordnung: `references/channels.md`

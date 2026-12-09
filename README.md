@@ -53,6 +53,13 @@ node scripts/list-meetings.mjs --limit 5
 node scripts/get-meeting.mjs <transcriptId> --format markdown
 ```
 
+Remote-Transkript sicher löschen (Safety-First: ohne `--yes` keine Mutation):
+
+```bash
+node scripts/delete-meeting.mjs <transcriptId> --dry-run --check
+node scripts/delete-meeting.mjs <transcriptId> --yes --check
+```
+
 Record-Export (nur unter `<workspace>/data/`, no-clobber):
 
 ```bash
